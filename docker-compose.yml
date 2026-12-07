@@ -1,0 +1,45 @@
+# KPI систем: MySQL + backend + frontend (Nginx). Ажиллуулах: docker compose up -d --build
+# Анхны өгөгдөл: docker compose exec backend npm run db:seed
+# Нээх хаяг: http://localhost:8080
+services:
+  db:
+    image: mysql:8.4
+    container_name: kpi_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-kpi_root}
+      MYSQL_DATABASE: kpi_db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_ROOT_PASSWORD:-kpi_root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    container_name: kpi_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql://root:${DB_ROOT_PASSWORD:-kpi_root}@db:3306/kpi_db
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-before-real-use}
+      JWT_EXPIRES_IN: 8h
+      INTEGRATION_API_KEY: ${INTEGRATION_API_KEY:-}
+      PORT: 3000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    container_name: kpi_frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  dbdata:
